@@ -1,0 +1,69 @@
+name: Tests
+
+on: [push, pull_request, workflow_dispatch]
+
+permissions:
+  contents: read
+
+jobs:
+  native:
+    strategy:
+      matrix:
+        include:
+          - os: ubuntu-latest
+            cc: gcc
+          - os: macos-latest
+            cc: clang
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v6
+      - run: make -j CC=${{ matrix.cc }}
+
+  linux-32:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - run: sudo apt-get update && sudo apt-get install -y gcc-multilib
+      - run: make -j CC=gcc P384_LINUXARCH=32
+
+  cross:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - compiler: s390x-linux-gnu
+            libc_arch: s390x
+            emulator: s390x
+            target: test
+          - compiler: aarch64-linux-gnu
+            libc_arch: arm64
+            emulator: aarch64
+            target: stack
+          - compiler: powerpc64le-linux-gnu
+            libc_arch: ppc64el
+            emulator: ppc64le
+            target: stack
+          - compiler: arm-linux-gnueabihf
+            libc_arch: armhf
+            emulator: arm
+            target: stack
+          - compiler: arm-linux-gnueabi
+            libc_arch: armel
+            emulator: arm
+            target: stack
+            cflags: -march=armv6
+          - compiler: riscv64-linux-gnu
+            libc_arch: riscv64
+            emulator: riscv64
+            target: stack
+    steps:
+      - uses: actions/checkout@v6
+      - run: >-
+          sudo apt-get update &&
+          sudo apt-get install -y qemu-user gcc-${{ matrix.compiler }}
+          libc6-dev-${{ matrix.libc_arch }}-cross
+      - run: >-
+          make -j ${{ matrix.target }} CC=${{ matrix.compiler }}-gcc
+          CPPFLAGS='${{ matrix.cflags }}'
+          RUNNER='qemu-${{ matrix.emulator }} -L /usr/${{ matrix.compiler }}'
