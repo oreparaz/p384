@@ -35,7 +35,7 @@ static int test_zero_scalar(void)
     if (!verify_digest(hash, sig, P384_G, sizeof P384_G)) {
         return 0;
     }
-    br_i31_encode(hash, sizeof hash, P384_N);
+    memcpy(hash, P384_N, sizeof hash);
     return verify_digest(hash, sig, P384_G, sizeof P384_G);
 }
 

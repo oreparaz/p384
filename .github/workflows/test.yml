@@ -17,6 +17,8 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v6
+      - if: runner.os == 'Linux'
+        run: ./script/amalgamate.sh --check
       - run: make -j CC=${{ matrix.cc }}
 
   linux-32:

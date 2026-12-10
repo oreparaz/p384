@@ -1,10 +1,12 @@
 # p384
 
 `p384` verifies ECDSA signatures over NIST P-384 (`secp384r1`) with SHA-384.
-It follows the layout of oreparaz/p256 and adapts BearSSL's i31 arithmetic,
-P-384 point formulas, and SHA-384 compression. Copy `p384.c` and `p384.h` into
-your project and compile as C99. The verifier uses the C standard library
-and allocates no heap memory.
+`p384.c` is generated directly from the official BearSSL 0.6 release
+archive. It combines BearSSL's i31 arithmetic, P-384 point formulas,
+ECDSA verifier, and SHA-384 routines with a small SEC 1 key adapter and
+a length-checked public API. Copy `p384.c` and `p384.h` into your project
+and compile as C99. The verifier uses the C standard library and allocates
+no heap memory.
 
 ```c
 p384_ret_t p384_verify(const uint8_t *msg, size_t msg_len,
@@ -36,6 +38,22 @@ cc -std=c99 -Os p384.c demo.c -o demo
 ```
 
 The demo verifies the checked-in OpenSSL fixture and prints `OK`.
+
+## Regenerate the amalgamation
+
+The script uses Python 3 to verify the archive checksum and combine the
+selected BearSSL sources with the P-384 adapter. The output is reproducible.
+With no archive argument the script downloads the official release over
+HTTPS. Supply the archive path for offline regeneration.
+
+```sh
+./script/amalgamate.sh
+./script/amalgamate.sh --check /path/to/bearssl-0.6.tar.gz
+```
+
+The SHA-256 digest for `bearssl-0.6.tar.gz` is
+`6705bba1714961b41a728dfc5debbe348d2966c117649392f8c8139efc83ff14`.
+[BearSSL 0.6 archive](https://www.bearssl.org/bearssl-0.6.tar.gz)
 
 ## Tests
 
@@ -86,9 +104,9 @@ go run tests/tools/generate_go_vectors.go > tests/vectors/go.txt
 
 ## License and credits
 
-The library is MIT licensed. It includes code from Thomas Pornin's BearSSL,
-pinned to commit `7bea48e5e850ab4cafbe68d3765cdaba13a86d6f`.
-[License](LICENSE) · [BearSSL](https://www.bearssl.org/gitweb/?p=BearSSL;a=commit;h=7bea48e5e850ab4cafbe68d3765cdaba13a86d6f) · [oreparaz/p256](https://github.com/oreparaz/p256)
+The library is MIT licensed. It includes code from Thomas Pornin's BearSSL
+0.6 release and follows the amalgamation workflow of oreparaz/p256.
+[License](LICENSE) · [BearSSL](https://www.bearssl.org/) · [oreparaz/p256](https://github.com/oreparaz/p256)
 
 The derived Wycheproof fixture retains its Apache 2.0 license.
 [Wycheproof license](tests/vectors/WYCHEPROOF-LICENSE)
