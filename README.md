@@ -88,7 +88,9 @@ nix --extra-experimental-features 'nix-command flakes' develop
 The native check uses the shared offline corpus of 30 NIST CAVP,
 280 Wycheproof, and 1,000 Go-generated cases. It also runs API, internal
 arithmetic, SHA-384, and stack checks. The compact runs cover all generator
-windows from 2 through 8. Runtime tests work with GCC or Clang and GNU Make.
+windows from 2 through 8. Stack budgets are checked in regular builds.
+The sanitizer job runs the functional tests with ASan and UBSan.
+Runtime tests work with GCC or Clang and GNU Make.
 Regeneration uses Python 3 and curl. Set `BEARSSL_ARCHIVE` to use a local
 archive and `CC` to choose a compiler.
 

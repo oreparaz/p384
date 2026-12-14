@@ -9,7 +9,7 @@ ifeq ($(P384_LINUXARCH),32)
 ARCH_FLAGS := -m32
 endif
 
-.PHONY: all lib test demo stack clean
+.PHONY: all lib test test-functional demo stack clean
 
 all: test
 
@@ -18,12 +18,13 @@ lib: $(BUILD_DIR)/libp384.a
 $(BUILD_DIR)/libp384.a: $(BUILD_DIR)/p384.o
 	$(AR) rcs $@ $<
 
-test: $(BUILD_DIR)/demo $(BUILD_DIR)/p384_unittests $(BUILD_DIR)/p384_vectors $(BUILD_DIR)/p384_internal $(BUILD_DIR)/p384_stack
+test: test-functional stack
+
+test-functional: $(BUILD_DIR)/demo $(BUILD_DIR)/p384_unittests $(BUILD_DIR)/p384_vectors $(BUILD_DIR)/p384_internal
 	$(RUNNER) $(BUILD_DIR)/demo
 	$(RUNNER) $(BUILD_DIR)/p384_unittests
 	$(RUNNER) $(BUILD_DIR)/p384_vectors
 	$(RUNNER) $(BUILD_DIR)/p384_internal
-	$(RUNNER) $(BUILD_DIR)/p384_stack
 
 demo: $(BUILD_DIR)/demo
 	$(RUNNER) $<

@@ -50,7 +50,7 @@ P384_FLAGS += -DP384_USE_ASM
 endif
 P384_OBJS := $(BUILD_DIR)/p384.o $(P384_ASM_OBJS)
 
-.PHONY: all lib test demo stack clean precompute check-table bench bench-baseline
+.PHONY: all lib test test-functional demo stack clean precompute check-table bench bench-baseline
 
 SOURCES := p384.c p384.h precomputed.inc sha384.inc field_compact.inc \
            vendor/fiat/p384_64.inc vendor/fiat/p384_32.inc
@@ -68,12 +68,13 @@ lib: $(BUILD_DIR)/libp384.a
 $(BUILD_DIR)/libp384.a: $(P384_OBJS)
 	$(AR) rcs $@ $(P384_OBJS)
 
-test: $(BUILD_DIR)/demo $(BUILD_DIR)/p384_unittests $(BUILD_DIR)/p384_vectors $(BUILD_DIR)/p384_internal $(BUILD_DIR)/p384_stack
+test: test-functional stack
+
+test-functional: $(BUILD_DIR)/demo $(BUILD_DIR)/p384_unittests $(BUILD_DIR)/p384_vectors $(BUILD_DIR)/p384_internal
 	$(RUNNER) $(BUILD_DIR)/demo
 	$(RUNNER) $(BUILD_DIR)/p384_unittests
 	cd .. && $(RUNNER) $(abspath $(BUILD_DIR)/p384_vectors)
 	$(RUNNER) $(BUILD_DIR)/p384_internal
-	$(RUNNER) $(BUILD_DIR)/p384_stack
 
 bench: $(BUILD_DIR)/benchmark
 	$(RUNNER) $< $(BENCH_ITERATIONS)

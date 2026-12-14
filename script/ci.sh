@@ -39,9 +39,11 @@ case "$mode" in
         ;;
     sanitizers)
         flags='-O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all'
-        baseline CFLAGS="$flags" test
-        fast portable P384_BACKEND=portable CFLAGS="$flags" test
-        fast compact P384_BACKEND=compact CFLAGS="$flags" test
+        # Stack watermarks measure the native stack. ASan may move locals
+        # to a fake stack, so measure stack use in the regular jobs.
+        baseline CFLAGS="$flags" test-functional
+        fast portable P384_BACKEND=portable CFLAGS="$flags" test-functional
+        fast compact P384_BACKEND=compact CFLAGS="$flags" test-functional
         ;;
     regenerate)
         if [ -n "${BEARSSL_ARCHIVE:-}" ]; then
