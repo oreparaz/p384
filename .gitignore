@@ -2,3 +2,7 @@
 /AGENT_HISTORY.txt
 
 /demo
+
+/result
+__pycache__/
+/.cyclebench-m4/

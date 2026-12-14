@@ -5,9 +5,14 @@ on: [push, pull_request, workflow_dispatch]
 permissions:
   contents: read
 
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   native:
     strategy:
+      fail-fast: false
       matrix:
         include:
           - os: ubuntu-latest
@@ -16,17 +21,42 @@ jobs:
             cc: clang
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v6
-      - if: runner.os == 'Linux'
-        run: ./script/amalgamate.sh --check
-      - run: make -j CC=${{ matrix.cc }}
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - run: ./script/ci.sh
+        env:
+          CC: ${{ matrix.cc }}
+
+  sanitizers:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - run: ./script/ci.sh sanitizers
+        env:
+          CC: clang
+
+  generated-sources:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - run: ./script/ci.sh regenerate
 
   linux-32:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
       - run: sudo apt-get update && sudo apt-get install -y gcc-multilib
-      - run: make -j CC=gcc P384_LINUXARCH=32
+      - run: ./script/ci.sh cross
+        env:
+          CC: gcc
+          P384_LINUXARCH: '32'
 
   cross:
     runs-on: ubuntu-latest
@@ -54,18 +84,39 @@ jobs:
             libc_arch: armel
             emulator: arm
             target: stack
-            cflags: -march=armv6
+            cppflags: -march=armv6
           - compiler: riscv64-linux-gnu
             libc_arch: riscv64
             emulator: riscv64
             target: stack
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
       - run: >-
           sudo apt-get update &&
           sudo apt-get install -y qemu-user gcc-${{ matrix.compiler }}
           libc6-dev-${{ matrix.libc_arch }}-cross
+      - run: ./script/ci.sh cross "${{ matrix.target }}"
+        env:
+          CC: ${{ matrix.compiler }}-gcc
+          CPPFLAGS: ${{ matrix.cppflags }}
+          RUNNER: qemu-${{ matrix.emulator }} -L /usr/${{ matrix.compiler }}
+
+  cortex-m4:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          repository: oreparaz/cyclebench-m4
+          ref: 6de1627eef9e92447386003e6925eb9e1537e75a
+          path: .cyclebench-m4
+          persist-credentials: false
       - run: >-
-          make -j ${{ matrix.target }} CC=${{ matrix.compiler }}-gcc
-          CPPFLAGS='${{ matrix.cflags }}'
-          RUNNER='qemu-${{ matrix.emulator }} -L /usr/${{ matrix.compiler }}'
+          sudo apt-get update &&
+          sudo apt-get install -y --no-install-recommends
+          gcc-arm-none-eabi libnewlib-arm-none-eabi qemu-system-arm
+      - run: ./script/ci.sh m4 .cyclebench-m4

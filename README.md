@@ -1,12 +1,38 @@
 # p384
 
-`p384` verifies ECDSA signatures over NIST P-384 (`secp384r1`) with SHA-384.
-`p384.c` is generated directly from the official BearSSL 0.6 release
-archive. It combines BearSSL's i31 arithmetic, P-384 point formulas,
-ECDSA verifier, and SHA-384 routines with a small SEC 1 key adapter and
-a length-checked public API. Copy `p384.c` and `p384.h` into your project
-and compile as C99. The verifier uses the C standard library and allocates
-no heap memory.
+Two C99 ECDSA verifiers for NIST P-384 (`secp384r1`) with SHA-384.
+Both expose the same length-checked API, support compressed and uncompressed
+SEC 1 public keys, and use zero heap memory.
+
+> [!WARNING]
+> **`p384-fast` is NOT constant-time.** It is intended for signature verification
+> when the message, signature, and public key are all public. Its runtime and
+> memory access depend on those inputs. Use a constant-time implementation
+> for any operation that handles secrets.
+
+| Build | Source | Use |
+| --- | --- | --- |
+| BearSSL-based baseline | [p384.c](p384.c) | Single-file C99 build with BearSSL's constant-time elliptic-curve arithmetic. |
+| Variable-time fast verifier | [p384-fast/](p384-fast/) | Native assembly when supported, portable C, or the compact build for embedded targets. |
+
+Choose one implementation per binary. Both export `p384_verify`.
+[Measurements and reproduction commands](BENCHMARK.md)
+
+## Quick start
+
+From the repository root, with a C compiler and GNU Make installed.
+
+```sh
+make lib                         # build/libp384.a
+make -C p384-fast lib           # p384-fast/build/libp384.a
+make -C p384-fast P384_BACKEND=compact lib  # p384-fast/build-compact-w5/libp384.a
+```
+
+Use `make demo` for the baseline demo or `make -C p384-fast demo` for the fast
+demo. Each verifies a checked-in signature and prints `OK`. See the fast
+build options and a Cortex-M4 command. [Fast build guide](p384-fast/README.md)
+
+## API
 
 ```c
 p384_ret_t p384_verify(const uint8_t *msg, size_t msg_len,
@@ -30,14 +56,9 @@ The verifier returns `P384_SUCCESS` for a valid signature and
 explicit key and signature lengths let it reject truncated and oversized
 encodings. Both forms of `s` allowed by ECDSA are accepted.
 
-## Demo
-
-```sh
-cc -std=c99 -Os p384.c demo.c -o demo
-./demo
-```
-
-The demo verifies the checked-in OpenSSL fixture and prints `OK`.
+Copy the root `p384.c` and `p384.h` into an application to use the baseline
+without the Makefile. The baseline is generated from BearSSL 0.6 and includes
+a small SEC 1 key adapter.
 
 ## Regenerate the amalgamation
 
@@ -55,29 +76,31 @@ The SHA-256 digest for `bearssl-0.6.tar.gz` is
 `6705bba1714961b41a728dfc5debbe348d2966c117649392f8c8139efc83ff14`.
 [BearSSL 0.6 archive](https://www.bearssl.org/bearssl-0.6.tar.gz)
 
-## Tests
+## Local checks and CI
 
 ```sh
-make -j
+./script/ci.sh                  # native checks for both implementations
+./script/ci.sh sanitizers       # AddressSanitizer and UndefinedBehaviorSanitizer
+./script/ci.sh regenerate       # verify the BearSSL amalgamation and generator table
+nix --extra-experimental-features 'nix-command flakes' develop
 ```
 
-The default target runs the demo, API checks, offline vector corpus,
-SHA-384 and digest reduction checks, and stack-depth check with Clang or GCC. The corpus includes the 30 NIST
-CAVP P-384/SHA-384 `SigVer` and `SigGen` cases, all 280 Wycheproof
-P-384/SHA-384 P1363 cases, and 1,000 Go-generated signatures. The Go
-tests cover both key encodings, altered messages, and SHA-384 padding
-boundaries. Go, OpenSSL, Python, and network access are optional for
-fixture regeneration.
+The native check uses the shared offline corpus of 30 NIST CAVP,
+280 Wycheproof, and 1,000 Go-generated cases. It also runs API, internal
+arithmetic, SHA-384, and stack checks. The compact runs cover all generator
+windows from 2 through 8. Runtime tests work with GCC or Clang and GNU Make.
+Regeneration uses Python 3 and curl. Set `BEARSSL_ARCHIVE` to use a local
+archive and `CC` to choose a compiler.
 
-`make stack` measures the verifier's instrumented call-stack depth in
-both key formats and checks an 8 KiB regression budget. The measurement
-spans verifier function entries in the instrumented binary. Compiler
-options and the target ABI affect stack use.
+GitHub Actions runs the same script on Linux and macOS, plus sanitizer,
+32-bit, and cross-architecture checks. The Cortex-M4 smoke check also runs
+locally with Arm GCC, QEMU, and a `cyclebench-m4` checkout.
 
-CI runs the full suite on Linux, 32-bit Linux, macOS, and big-endian
-s390x. It also runs the stack check on AArch64, PowerPC64LE, ARMv6,
-ARMv7, and RISC-V 64. Use `make clean` or a separate `BUILD_DIR` when
-switching toolchains.
+```sh
+./script/ci.sh m4 /path/to/cyclebench-m4
+```
+
+See the toolchain and QEMU setup in the benchmark guide. [Benchmark guide](BENCHMARK.md#reproduce-cortex-m4)
 
 ### Fixture provenance
 
@@ -107,6 +130,10 @@ go run tests/tools/generate_go_vectors.go > tests/vectors/go.txt
 The library is MIT licensed. It includes code from Thomas Pornin's BearSSL
 0.6 release and follows the amalgamation workflow of oreparaz/p256.
 [License](LICENSE) · [BearSSL](https://www.bearssl.org/) · [oreparaz/p256](https://github.com/oreparaz/p256)
+
+The fast verifier includes selected Fiat-Crypto and s2n-bignum code. Its
+source and fixture provenance, including the upstream notices, is documented
+with the fast build. [Fast verifier credits](p384-fast/README.md#source-and-fixture-provenance)
 
 The derived Wycheproof fixture retains its Apache 2.0 license.
 [Wycheproof license](tests/vectors/WYCHEPROOF-LICENSE)
