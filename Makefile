@@ -50,7 +50,7 @@ $(BUILD_DIR)/p384_unittests: tests/test_api.c p384.h tests/openssl_fixture.h $(B
 $(BUILD_DIR)/p384_vectors: tests/test_vectors.c p384.h $(BUILD_DIR)/p384.o
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN_CFLAGS) $(ARCH_FLAGS) $(LDFLAGS) $< $(BUILD_DIR)/p384.o $(LDLIBS) -o $@
 
-$(BUILD_DIR)/p384_internal: tests/test_internal.c p384.c p384.h Makefile | $(BUILD_DIR)
+$(BUILD_DIR)/p384_internal: tests/test_internal.c tests/digest_cases.h p384.c p384.h Makefile | $(BUILD_DIR)
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN_CFLAGS) $(ARCH_FLAGS) $(LDFLAGS) $< $(LDLIBS) -o $@
 
 $(BUILD_DIR)/p384_stack: tests/test_stack.c p384.h tests/openssl_fixture.h $(BUILD_DIR)/p384_instrumented.o

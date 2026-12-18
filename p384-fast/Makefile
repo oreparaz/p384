@@ -117,7 +117,7 @@ $(BUILD_DIR)/p384_unittests: ../tests/test_api.c p384.h ../p384.h ../tests/opens
 $(BUILD_DIR)/p384_vectors: ../tests/test_vectors.c p384.h ../p384.h $(P384_OBJS)
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN_CFLAGS) $(ARCH_FLAGS) $(LDFLAGS) $< $(P384_OBJS) $(LDLIBS) -o $@
 
-$(BUILD_DIR)/p384_internal: tests/test_internal.c $(SOURCES) $(P384_ASM_OBJS) Makefile | $(BUILD_DIR)
+$(BUILD_DIR)/p384_internal: tests/test_internal.c ../tests/digest_cases.h $(SOURCES) $(P384_ASM_OBJS) Makefile | $(BUILD_DIR)
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN_CFLAGS) $(ARCH_FLAGS) $(P384_FLAGS) $(LDFLAGS) $< $(P384_ASM_OBJS) $(LDLIBS) -o $@
 
 $(BUILD_DIR)/p384_stack: tests/test_stack.c p384.h tests/openssl_fixture.h $(BUILD_DIR)/p384_instrumented.o $(P384_ASM_OBJS)

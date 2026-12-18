@@ -122,6 +122,22 @@ static int check_wnaf(const num scalar, unsigned width)
     return num_equal(scalar, decoded);
 }
 
+#include "../../tests/digest_cases.h"
+
+static int test_scalar_reduction(void)
+{
+    /* (-1)*(-R)/R = 1. Before final subtraction the result is n+1,
+       with no carry beyond bit 383. Exercise both input aliases. */
+    num one = {1}, a, b, out;
+    num_sub(a, N, one);
+    num_sub(b, N, ONE_MONT_N);
+    scalar_mul(out, a, b);
+    scalar_mul(a, a, b);
+    num_sub(b, N, ONE_MONT_N);
+    scalar_mul(b, b, b);
+    return num_equal(out, one) && num_equal(a, one) && num_equal(b, ONE_MONT_N);
+}
+
 static int test_wnaf(void)
 {
     num scalar = {0};
@@ -239,8 +255,8 @@ int main(int argc, char **argv)
         report("SHA-384 known-answer test failed\n", 1);
         return EXIT_FAILURE;
     }
-    if (!test_zero_scalar()) {
-        report("Zero digest representative test failed\n", 1);
+    if (!test_zero_scalar() || !test_order_boundary(generator, sizeof generator, order)) {
+        report("Digest reduction test failed\n", 1);
         return EXIT_FAILURE;
     }
     if (!test_doubling_and_infinity()) {
@@ -249,6 +265,10 @@ int main(int argc, char **argv)
     }
     if (!test_projective_reduction()) {
         report("Projective x = r+n test failed\n", 1);
+        return EXIT_FAILURE;
+    }
+    if (!test_key_validation() || !test_scalar_reduction()) {
+        report("Key validation or scalar reduction test failed\n", 1);
         return EXIT_FAILURE;
     }
     if (!test_wnaf()) {

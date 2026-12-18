@@ -70,6 +70,23 @@ int main(void)
     check("OpenSSL signature with compressed key",
           verify(sig, sizeof fixture_sig, compressed, P384_COMPRESSED_KEY_SIZE),
           P384_SUCCESS);
+    /* Preserve the correct payload so a missing tag or length check can
+       turn an otherwise valid signature into a false acceptance. */
+    for (unsigned tag = 0; tag <= 255; ++tag) {
+        key[0] = (uint8_t)tag;
+        check("SEC 1 long tag", verify(sig, 96, key, 97),
+              tag == 4 ? P384_SUCCESS : P384_INVALID_SIGNATURE);
+        check("SEC 1 short tag", verify(sig, 96, key, 49),
+              tag == compressed[0] ? P384_SUCCESS : P384_INVALID_SIGNATURE);
+    }
+    key[0] = 4;
+    for (size_t len = 0; len <= sizeof key; ++len) {
+        if (len != 97) reject_key("uncompressed length", key, len);
+        if (len <= sizeof compressed && len != 49)
+            reject_key("compressed length", compressed, len);
+        if (len <= sizeof sig && len != 96)
+            reject_sig("signature length", sig, len);
+    }
     msg[0] ^= 1;
     check("changed message", p384_verify(msg, sizeof msg, sig, sizeof fixture_sig,
           key, sizeof fixture_key), P384_INVALID_SIGNATURE);
