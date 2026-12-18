@@ -251,6 +251,10 @@ int main(int argc, char **argv)
 {
     (void)argc;
     (void)argv;
+    if (!test_x_boundary(order) || !test_image_alignment(generator, sizeof generator)) {
+        report("Verification x boundary or image alignment failed\n", 1);
+        return EXIT_FAILURE;
+    }
     if (!test_sha384()) {
         report("SHA-384 known-answer test failed\n", 1);
         return EXIT_FAILURE;

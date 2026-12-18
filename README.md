@@ -56,6 +56,26 @@ The verifier returns `P384_SUCCESS` for a valid signature and
 explicit key and signature lengths let it reject truncated and oversized
 encodings. Both forms of `s` allowed by ECDSA are accepted.
 
+### Bootloader integration
+
+**Both return codes are nonzero.** A Boolean test such as
+`if (p384_verify(...))` would accept an invalid signature. Compare the
+result explicitly and stop on any other value.
+
+```c
+if (p384_verify(image, image_len, sig, sig_len, trusted_key, key_len)
+        != P384_SUCCESS) {
+    return BOOT_REJECT;
+}
+```
+
+Use a trusted key provisioned independently of the image. Check buffer bounds
+and length arithmetic before the call. Authenticate every byte that can
+influence execution, including security-relevant metadata, and prevent changes
+to those bytes between verification and execution. Enforce rollback policy
+separately. Verify stack and watchdog margins with the release compiler,
+interrupt load and largest supported image on the target.
+
 Copy the root `p384.c` and `p384.h` into an application to use the baseline
 without the Makefile. The baseline is generated from BearSSL 0.6 and includes
 a small SEC 1 key adapter.

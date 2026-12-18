@@ -23,6 +23,7 @@ extern "C" {
  * TIMING SECURITY: p384-fast is NOT constant-time on any backend.
  * Use it only to verify public inputs. It has data-dependent branches
  * and table lookups, so use a constant-time implementation for secrets.
+ * Accept only a result equal to P384_SUCCESS. Both return codes are nonzero.
  * msg may be NULL when msg_len is zero. sig and pk must be non-NULL.
  * Each non-NULL pointer must address at least the stated number of bytes.
  */

@@ -20,6 +20,7 @@ extern "C" {
 /*
  * Verify ECDSA over P-384 with SHA-384. sig is a fixed-width big-endian
  * r || s. pk is a SEC 1 compressed or uncompressed public key.
+ * Accept only a result equal to P384_SUCCESS. Both return codes are nonzero.
  * msg may be NULL when msg_len is zero. sig and pk must be non-NULL.
  * Each non-NULL pointer must address at least the stated number of bytes.
  */

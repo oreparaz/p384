@@ -85,6 +85,10 @@ int main(void)
         fputs("Integer or key validation test failed\n", stderr);
         return EXIT_FAILURE;
     }
+    if (!test_x_boundary(P384_N) || !test_image_alignment(P384_G, sizeof P384_G)) {
+        fputs("Verification x boundary or image alignment failed\n", stderr);
+        return EXIT_FAILURE;
+    }
     if (!test_sha384()) {
         fputs("SHA-384 known-answer test failed\n", stderr);
         return EXIT_FAILURE;
