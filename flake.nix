@@ -9,7 +9,7 @@
         let pkgs = import nixpkgs { inherit system; };
         in {
           default = pkgs.mkShell {
-            packages = with pkgs; [ actionlint curl git gnumake python3 ];
+            packages = with pkgs; [ actionlint curl git gnumake go python3 ];
           };
         });
   };

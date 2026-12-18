@@ -56,6 +56,26 @@ The verifier returns `P384_SUCCESS` for a valid signature and
 explicit key and signature lengths let it reject truncated and oversized
 encodings. Both forms of `s` allowed by ECDSA are accepted.
 
+### Bootloader integration
+
+**Both return codes are nonzero.** A Boolean test such as
+`if (p384_verify(...))` would accept an invalid signature. Compare the
+result explicitly and stop on any other value.
+
+```c
+if (p384_verify(image, image_len, sig, sig_len, trusted_key, key_len)
+        != P384_SUCCESS) {
+    return BOOT_REJECT;
+}
+```
+
+Use a trusted key provisioned independently of the image. Check buffer bounds
+and length arithmetic before the call. Authenticate every byte that can
+influence execution, including security-relevant metadata, and prevent changes
+to those bytes between verification and execution. Enforce rollback policy
+separately. Verify stack and watchdog margins with the release compiler,
+interrupt load and largest supported image on the target.
+
 Copy the root `p384.c` and `p384.h` into an application to use the baseline
 without the Makefile. The baseline is generated from BearSSL 0.6 and includes
 a small SEC 1 key adapter.
@@ -80,13 +100,14 @@ The SHA-256 digest for `bearssl-0.6.tar.gz` is
 
 ```sh
 ./script/ci.sh                  # native checks for both implementations
+python3 tests/tools/deep.py     # parallel differential tests (Go and Python 3)
 ./script/ci.sh sanitizers       # AddressSanitizer and UndefinedBehaviorSanitizer
 ./script/ci.sh regenerate       # verify the BearSSL amalgamation and generator table
 nix --extra-experimental-features 'nix-command flakes' develop
 ```
 
 The native check uses the shared offline corpus of 30 NIST CAVP,
-280 Wycheproof, and 1,000 Go-generated cases. It also runs API, internal
+280 Wycheproof, 4 RFC 6979-based, and 1,000 Go-generated cases. It also runs API, internal
 arithmetic, SHA-384, and stack checks. The compact runs cover all generator
 windows from 2 through 8. Stack budgets are checked in regular builds.
 The sanitizer job runs the functional tests with ASan and UBSan.
@@ -104,7 +125,43 @@ locally with Arm GCC, QEMU, and a `cyclebench-m4` checkout.
 
 See the toolchain and QEMU setup in the benchmark guide. [Benchmark guide](BENCHMARK.md#reproduce-cortex-m4)
 
+### Differential verification
+
+The separate Linux CI job runs [deep.py](tests/tools/deep.py). It uses all
+logical CPUs by default. Set `JOBS=4` to limit parallelism. It requires Go
+(tested with 1.23.1), Python 3, Make and a C compiler. No external Go
+packages or downloaded test data are needed.
+
+The [generator](tests/tools/differential.go) checks every expected result
+with Go’s P-384 key decoder and ECDSA verifier before replaying the same
+2,908 positive and 10,480 negative inputs on each of 12 native builds.
+These cover the baseline, automatic backend, portable C with native and
+forced 32-bit limbs, compact windows 2–8, and compact loop mode at window 5.
+The output directory under `build-ci/` retains the binaries and shards.
+To repeat a failing shard, run `<profile>/p384_vectors <shard> <row-count>`
+with the printed paths and the number of lines in the shard.
+
+- Test both key encodings and both valid values of s for each ordinary
+  signature. Reject swapped scalars, unrelated valid keys, changed lengths,
+  and every single-bit mutation of a 129-byte example, its signature and keys.
+- Sign messages of every length from 0 through 511 bytes. Check images of
+  65,535, 65,536, 65,537 and 1,048,576 bytes with single-bit changes at
+  the beginning, midpoint and end.
+- Choose verification points near zero, the order n and the field prime p.
+  Solving for the public key exercises the rare valid x = r+n case and
+  distinguishes it from an out-of-range signature. Reject sums at infinity.
+
+The shared API tests sweep all SEC 1 tags and input lengths through one
+extra byte. Internal tests use controlled digests near n, including values
+infeasible to obtain by hashing a chosen message. With a zero digest and
+r = s = 2, the verification point equals the public key. This lets the tests
+detect skipped on-curve checks and acceptance of x = p+2 as x = 2.
+
 ### Fixture provenance
+
+- [RFC 6979 Appendix A.2.6](https://www.rfc-editor.org/rfc/rfc6979#appendix-A.2.6)
+  supplies the two P-384/SHA-384 signatures. Each is also tested against
+  the other message as a negative control.
 
 - NIST FIPS 186-4 ECDSA archive, SHA-256
   `fe47cc92b4cee418236125c9ffbcd9bb01c8c34e74a4ba195d954bcb72824752`.

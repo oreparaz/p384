@@ -70,6 +70,40 @@ int main(void)
     check("OpenSSL signature with compressed key",
           verify(sig, sizeof fixture_sig, compressed, P384_COMPRESSED_KEY_SIZE),
           P384_SUCCESS);
+    /* Preserve the correct payload so a missing tag or length check can
+       turn an otherwise valid signature into a false acceptance. */
+    for (unsigned tag = 0; tag <= 255; ++tag) {
+        key[0] = (uint8_t)tag;
+        check("SEC 1 long tag", verify(sig, 96, key, 97),
+              tag == 4 ? P384_SUCCESS : P384_INVALID_SIGNATURE);
+        check("SEC 1 short tag", verify(sig, 96, key, 49),
+              tag == compressed[0] ? P384_SUCCESS : P384_INVALID_SIGNATURE);
+    }
+    key[0] = 4;
+    /* End each input at an allocator boundary so ASan can detect reads
+       beyond the declared length, including a read at length zero. */
+    for (size_t len = 0; len <= sizeof key; ++len) {
+        uint8_t *storage = malloc(len + 1);
+        if (!storage) {
+            fputs("cannot allocate length test buffer\n", stderr);
+            return EXIT_FAILURE;
+        }
+        uint8_t *input = storage + 1;
+        memcpy(input, key, len);
+        check("uncompressed length", verify(fixture_sig, sizeof fixture_sig, input, len),
+              len == sizeof fixture_key ? P384_SUCCESS : P384_INVALID_SIGNATURE);
+        if (len <= sizeof compressed) {
+            memcpy(input, compressed, len);
+            check("compressed length", verify(fixture_sig, sizeof fixture_sig, input, len),
+                  len == P384_COMPRESSED_KEY_SIZE ? P384_SUCCESS : P384_INVALID_SIGNATURE);
+        }
+        if (len <= sizeof sig) {
+            memcpy(input, sig, len);
+            check("signature length", verify(input, len, fixture_key, sizeof fixture_key),
+                  len == sizeof fixture_sig ? P384_SUCCESS : P384_INVALID_SIGNATURE);
+        }
+        free(storage);
+    }
     msg[0] ^= 1;
     check("changed message", p384_verify(msg, sizeof msg, sig, sizeof fixture_sig,
           key, sizeof fixture_key), P384_INVALID_SIGNATURE);
